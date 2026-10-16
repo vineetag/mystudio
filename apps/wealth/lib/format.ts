@@ -118,3 +118,19 @@ export function describeBalanceAge(
     isStale: lagMs >= STALE_BALANCE_MS,
   }
 }
+
+/**
+ * "Jul 3, 2026" from a plain YYYY-MM-DD date (manual statement dates, which
+ * carry no time). Parsed field-by-field rather than via `new Date(ymd)` —
+ * that treats a bare date string as UTC midnight, which renders as the
+ * previous day for anyone west of Greenwich.
+ */
+export function formatPlainDate(ymd: string): string {
+  const [year, month, day] = ymd.split("-").map(Number)
+  if (!year || !month || !day) return ymd
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}

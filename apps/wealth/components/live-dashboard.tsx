@@ -9,6 +9,10 @@ import {
   type BankSyncHealth,
 } from "@/modules/bank-accounts/types"
 import {
+  totalOwnerShare,
+  type ManualLiability,
+} from "@/modules/manual-liabilities/types"
+import {
   derivePositions,
   portfolioTotal,
   type DeriveAccountInput,
@@ -21,6 +25,7 @@ import { computeChangeChips } from "@/modules/snapshots/changes"
 import { buildDemoSnapshots } from "@/modules/snapshots/demo-data"
 import type { Snapshot } from "@/modules/snapshots/types"
 import { BankSection } from "@/components/cash-accounts"
+import { ManualLiabilitiesSection } from "@/components/manual-liabilities"
 import {
   DashboardTabBar,
   TabPanel,
@@ -49,6 +54,7 @@ function quotesFromRecord(record: Record<string, QuoteView>): Map<string, QuoteV
 export function LiveDashboard({
   accounts,
   bankAccounts,
+  manualLiabilities,
   initialQuotes,
   symbols,
   isOwner,
@@ -63,6 +69,8 @@ export function LiveDashboard({
   accounts: DashboardAccount[]
   /** Cached SimpleFIN balances (visible only, already filtered server-side). */
   bankAccounts: BankAccount[]
+  /** Owner-entered debts with no bank connection — partnership mortgages etc. */
+  manualLiabilities: ManualLiability[]
   initialQuotes: Record<string, QuoteView>
   symbols: Record<string, SymbolInfo>
   isOwner: boolean
@@ -175,9 +183,10 @@ export function LiveDashboard({
   )
   const total = useMemo(() => portfolioTotal(positions), [positions])
 
-  // Net worth = investments + cash − owed. Liability accounts (credit cards,
-  // loans) always subtract their magnitude regardless of SimpleFIN's sign
-  // convention; checking vs savings stays display-only.
+  // Net worth = investments + cash − owed, where owed spans both sources:
+  // synced liability accounts (credit cards, loans) always subtract their
+  // magnitude regardless of SimpleFIN's sign convention, and manual rows
+  // subtract the owner's share. Checking vs savings stays display-only.
   const cashAccounts = useMemo(
     () => bankAccounts.filter((account) => !isLiabilityType(account.accountType)),
     [bankAccounts],
@@ -187,10 +196,17 @@ export function LiveDashboard({
     [bankAccounts],
   )
   const cashTotal = cashAccounts.reduce((sum, account) => sum + account.balance, 0)
-  const owedTotal = liabilityAccounts.reduce(
+  const syncedOwedTotal = liabilityAccounts.reduce(
     (sum, account) => sum + Math.abs(account.balance),
     0,
   )
+  // Manual rows contribute only the owner's share of each full balance — a
+  // 50% partner in an LLC mortgage is liable for half of it, not all of it.
+  const manualOwedTotal = useMemo(
+    () => totalOwnerShare(manualLiabilities),
+    [manualLiabilities],
+  )
+  const owedTotal = syncedOwedTotal + manualOwedTotal
   const netWorth = total.value + cashTotal - owedTotal
 
   // Demo viewers have no real history (snapshots are owner-only), so the
@@ -237,6 +253,13 @@ export function LiveDashboard({
             {bankAccounts.length === 1 ? "account" : "accounts"}
           </>
         )}
+        {manualLiabilities.length > 0 && (
+          <>
+            {" "}
+            · {manualLiabilities.length} manual{" "}
+            {manualLiabilities.length === 1 ? "liability" : "liabilities"}
+          </>
+        )}
         {hiddenAccountCount > 0 && (
           <span className="normal-case tracking-normal text-ink/40">
             {" "}
@@ -258,7 +281,7 @@ export function LiveDashboard({
           investmentsTotal={total.value}
           cashTotal={cashTotal}
           owedTotal={owedTotal}
-          hasBankAccounts={bankAccounts.length > 0}
+          hasBankAccounts={bankAccounts.length > 0 || manualLiabilities.length > 0}
           newestQuote={newestQuote}
           unpricedSymbols={total.unpricedSymbols}
         />
@@ -278,7 +301,7 @@ export function LiveDashboard({
           cashTotal={cashTotal}
           cashCount={cashAccounts.length}
           owedTotal={owedTotal}
-          owedCount={liabilityAccounts.length}
+          owedCount={liabilityAccounts.length + manualLiabilities.length}
           onSelectTab={selectTab}
         />
       </TabPanel>
@@ -320,14 +343,21 @@ export function LiveDashboard({
       </TabPanel>
 
       <TabPanel id="liabilities" active={tab === "liabilities"}>
-        <LiabilityStatsRow accounts={liabilityAccounts} />
+        <LiabilityStatsRow
+          accounts={liabilityAccounts}
+          manualLiabilities={manualLiabilities}
+        />
         <BankSection
-          title="Liabilities"
+          title="Synced liabilities"
           accounts={liabilityAccounts}
           canManage={isOwner}
           isLiability={true}
           simpleFinConfigured={simpleFinConfigured}
           syncHealth={bankSyncHealth}
+        />
+        <ManualLiabilitiesSection
+          liabilities={manualLiabilities}
+          canManage={isOwner}
         />
       </TabPanel>
     </main>

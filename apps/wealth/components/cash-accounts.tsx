@@ -423,7 +423,9 @@ function BankEmptyState({
 }) {
   let message: string
   if (isLiability) {
-    message = "No liabilities — nothing owed."
+    // Scoped to the synced half: manually entered liabilities render in their
+    // own section below, so a flat "nothing owed" here would contradict them.
+    message = "No credit cards or loans in your bank connection."
   } else if (!canManage) {
     message = "No linked bank accounts."
   } else if (!simpleFinConfigured) {
