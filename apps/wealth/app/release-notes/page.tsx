@@ -4,6 +4,20 @@ export default function ReleaseNotesPage() {
       <h1 className="text-3xl font-bold">Release Notes</h1>
       <div className="mt-8 space-y-8">
         <section>
+          <h2 className="text-lg font-semibold">v0.6.2 — November 2026</h2>
+          <p className="mt-2 text-muted-foreground">
+            Account name and broker edits now stick.
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+            <li>
+              Syncing no longer resets the name or broker you set on a SnapTrade
+              account. Names changed before this release need to be entered
+              again. Later renames at the brokerage are not picked up
+              automatically.
+            </li>
+          </ul>
+        </section>
+        <section>
           <h2 className="text-lg font-semibold">v0.6.1 — November 2026</h2>
           <p className="mt-2 text-muted-foreground">
             Brokerage totals now include uninvested cash.
