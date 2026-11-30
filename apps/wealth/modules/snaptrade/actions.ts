@@ -12,8 +12,6 @@ import {
   withSnapTradeRetry,
 } from "./client"
 import { getOrRegisterStUser } from "./users"
-import { syncSnapTradeHoldings } from "./sync"
-import type { SyncReport } from "./types"
 
 function notConfiguredError(): { ok: false; error: string } {
   return {
@@ -59,23 +57,6 @@ export async function getConnectPortalUrl(): Promise<ActionResultWith<string>> {
       return { ok: false, error: "SnapTrade didn't return a connection portal URL." }
     }
     return { ok: true, data: redirectURI }
-  } catch (error) {
-    return { ok: false, error: snapTradeErrorMessage(error) }
-  }
-}
-
-/** Pull positions from every connection into accounts/holdings. */
-export async function syncSnapTradeNow(): Promise<ActionResultWith<SyncReport>> {
-  const owner = await requireOwner()
-  if (!owner.ok) return owner
-  if (!isSnapTradeConfigured()) return notConfiguredError()
-
-  try {
-    const stUser = await getOrRegisterStUser(owner.userId)
-    const report = await syncSnapTradeHoldings(owner.userId, stUser)
-    revalidatePath("/accounts")
-    revalidatePath("/")
-    return { ok: true, data: report }
   } catch (error) {
     return { ok: false, error: snapTradeErrorMessage(error) }
   }

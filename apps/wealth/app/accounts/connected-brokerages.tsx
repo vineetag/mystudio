@@ -4,9 +4,9 @@ import { useState, useTransition } from "react"
 import {
   disconnectSnapTradeConnection,
   getConnectPortalUrl,
-  syncSnapTradeNow,
 } from "@/modules/snaptrade/actions"
-import type { SnapTradeConnection } from "@/modules/snaptrade/types"
+import type { SnapTradeConnection, SyncReport } from "@/modules/snaptrade/types"
+import { useBrokerageSync } from "@/components/background-sync"
 import { BrokerLogo } from "@/components/broker-logo"
 import { formatAsOf } from "@/lib/format"
 
@@ -17,18 +17,33 @@ const STATUS_STYLES: Record<SnapTradeConnection["status"], string> = {
   disabled: "bg-amber-100 text-amber-800",
 }
 
+function syncSummary({ accounts, holdings, pendingBuys, skipped }: SyncReport): string {
+  return (
+    `Synced ${holdings} holdings across ${accounts} accounts.` +
+    (pendingBuys > 0
+      ? ` Includes ${pendingBuys} share${pendingBuys === 1 ? "" : "s"} from pending buy orders.`
+      : "") +
+    (skipped.length > 0 ? ` Skipped ${skipped.length}: ${skipped.join("; ")}` : "")
+  )
+}
+
 export function ConnectedBrokerages({
   connections,
 }: {
   connections: SnapTradeConnection[]
 }) {
   const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
   const [isPending, startTransition] = useTransition()
+  const { isSyncing, result, startSync, clearResult } = useBrokerageSync()
+
+  // Disconnecting or relinking mid-sync would race the sync's own writes.
+  const busy = isPending || isSyncing
+  const errorMessage = error || (result && !result.ok ? result.error : "")
+  const notice = result?.ok ? syncSummary(result.data) : ""
 
   function handleConnect() {
     setError("")
-    setNotice("")
+    clearResult()
     startTransition(async () => {
       const result = await getConnectPortalUrl()
       if (!result.ok) {
@@ -42,22 +57,7 @@ export function ConnectedBrokerages({
 
   function handleSync() {
     setError("")
-    setNotice("")
-    startTransition(async () => {
-      const result = await syncSnapTradeNow()
-      if (!result.ok) {
-        setError(result.error)
-        return
-      }
-      const { accounts, holdings, pendingBuys, skipped } = result.data
-      setNotice(
-        `Synced ${holdings} holdings across ${accounts} accounts.` +
-          (pendingBuys > 0
-            ? ` Includes ${pendingBuys} share${pendingBuys === 1 ? "" : "s"} from pending buy orders.`
-            : "") +
-          (skipped.length > 0 ? ` Skipped ${skipped.length}: ${skipped.join("; ")}` : ""),
-      )
-    })
+    void startSync()
   }
 
   function handleDisconnect(connection: SnapTradeConnection) {
@@ -69,7 +69,7 @@ export function ConnectedBrokerages({
       return
     }
     setError("")
-    setNotice("")
+    clearResult()
     startTransition(async () => {
       const result = await disconnectSnapTradeConnection(connection.id)
       if (!result.ok) setError(result.error)
@@ -89,15 +89,15 @@ export function ConnectedBrokerages({
           {connections.length > 0 && (
             <button
               onClick={handleSync}
-              disabled={isPending}
+              disabled={busy}
               className="min-h-12 rounded-md border border-rule px-4 text-sm font-medium text-ink/80 hover:bg-ink/[0.04] disabled:opacity-50"
             >
-              {isPending ? "Working…" : "Sync now"}
+              {isSyncing ? "Syncing…" : "Sync now"}
             </button>
           )}
           <button
             onClick={handleConnect}
-            disabled={isPending}
+            disabled={busy}
             className="min-h-12 rounded-md bg-ink px-4 text-sm font-medium text-paper disabled:opacity-50"
           >
             Connect brokerage
@@ -105,9 +105,14 @@ export function ConnectedBrokerages({
         </div>
       </div>
 
-      {error && (
+      {errorMessage && (
         <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {error}
+          {errorMessage}
+        </p>
+      )}
+      {isSyncing && (
+        <p role="status" className="mt-3 text-sm text-ink/60">
+          Syncing in the background — you can keep using OneFolio.
         </p>
       )}
       {notice && (
@@ -138,7 +143,7 @@ export function ConnectedBrokerages({
                 )}
                 <button
                   onClick={() => handleDisconnect(connection)}
-                  disabled={isPending}
+                  disabled={busy}
                   className="min-h-12 px-2 text-sm text-loss underline-offset-2 hover:underline disabled:opacity-50"
                 >
                   Disconnect
