@@ -61,7 +61,7 @@ export default async function AccountsPage({
 
   const totals: Record<string, AccountTotal> = {}
   for (const account of accounts) {
-    totals[account.id] = { value: 0, holdingCount: 0, unpricedCount: 0 }
+    totals[account.id] = { value: account.uninvestedCash ?? 0, holdingCount: 0, unpricedCount: 0 }
   }
   const investmentAccounts = accounts.filter((account) => account.bankType === null)
   for (const position of derivePositions(investmentAccounts, quotes)) {

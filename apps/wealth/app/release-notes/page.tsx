@@ -4,6 +4,27 @@ export default function ReleaseNotesPage() {
       <h1 className="text-3xl font-bold">Release Notes</h1>
       <div className="mt-8 space-y-8">
         <section>
+          <h2 className="text-lg font-semibold">v0.6.1 — November 2026</h2>
+          <p className="mt-2 text-muted-foreground">
+            Brokerage totals now include uninvested cash.
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+            <li>
+              Cash in accounts synced via SnapTrade counts toward Investments
+              and net worth. Money-market funds are not counted twice.
+            </li>
+            <li>
+              Buys that haven&rsquo;t settled no longer inflate the total. Until
+              the money-market fund is debited, the account shows the
+              difference as a negative line.
+            </li>
+            <li>
+              Daily, weekly, and monthly changes include a one-time step from
+              this correction. The performance chart does not.
+            </li>
+          </ul>
+        </section>
+        <section>
           <h2 className="text-lg font-semibold">v0.6.0 — November 2026</h2>
           <p className="mt-2 text-muted-foreground">
             Bank accounts and cards from brokerages land in the right place.

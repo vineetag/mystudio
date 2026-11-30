@@ -25,6 +25,7 @@ function account(
     source: "manual",
     bankType: null,
     balance: null,
+    uninvestedCash: null,
     isDemo: false,
     hidden: false,
     createdAt: FETCHED_AT,

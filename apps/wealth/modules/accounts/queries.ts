@@ -24,6 +24,10 @@ export function rowToAccount(row: any): Account {
     bankType: (row.bank_type ?? null) as BankAccountType | null,
     balance:
       row.balance === null || row.balance === undefined ? null : Number(row.balance),
+    uninvestedCash:
+      row.uninvested_cash === null || row.uninvested_cash === undefined
+        ? null
+        : Number(row.uninvested_cash),
     isDemo: row.is_demo,
     hidden: row.hidden ?? false,
     createdAt: row.created_at,

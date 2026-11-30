@@ -15,6 +15,7 @@ import {
 import {
   derivePositions,
   portfolioTotal,
+  uninvestedCashTotal,
   type DeriveAccountInput,
 } from "@/modules/portfolio"
 import { mergeQuoteViews, QUOTE_POLL_MS } from "@/modules/quotes/cache"
@@ -183,6 +184,11 @@ export function LiveDashboard({
   )
   const total = useMemo(() => portfolioTotal(positions), [positions])
 
+  // Brokerage cash counts as investments, like the money-market funds already
+  // in the holdings, so moving cash into a stock doesn't change the total.
+  const uninvestedCash = useMemo(() => uninvestedCashTotal(accounts), [accounts])
+  const investmentsTotal = total.value + uninvestedCash
+
   // Net worth = investments + cash − owed, where owed spans both sources:
   // synced liability accounts (credit cards, loans) always subtract their
   // magnitude regardless of SimpleFIN's sign convention, and manual rows
@@ -207,24 +213,24 @@ export function LiveDashboard({
     [manualLiabilities],
   )
   const owedTotal = syncedOwedTotal + manualOwedTotal
-  const netWorth = total.value + cashTotal - owedTotal
+  const netWorth = investmentsTotal + cashTotal - owedTotal
 
   // Demo viewers have no real history (snapshots are owner-only), so the
   // chart and change chips run off a deterministic fabricated series anchored
   // to the live-derived demo total — hero, chips, and chart stay consistent.
   const effectiveSnapshots = useMemo(() => {
     if (isOwner || snapshots.length > 0) return snapshots
-    return buildDemoSnapshots(total.value)
-  }, [isOwner, snapshots, total.value])
+    return buildDemoSnapshots(investmentsTotal)
+  }, [isOwner, snapshots, investmentsTotal])
 
   const chips = useMemo(
     () =>
       computeChangeChips(
-        total.value,
+        investmentsTotal,
         effectiveSnapshots,
         new Date().toISOString().slice(0, 10),
       ),
-    [total.value, effectiveSnapshots],
+    [investmentsTotal, effectiveSnapshots],
   )
 
   const newestQuote = positions
@@ -238,6 +244,7 @@ export function LiveDashboard({
     name: account.name,
     broker: account.broker,
     brokerLogoUrl: account.brokerLogoUrl,
+    uninvestedCash: account.uninvestedCash ?? 0,
     typeLabel: accountTypeLabels[account.accountType],
   }))
 
@@ -278,7 +285,7 @@ export function LiveDashboard({
         <NetWorthHero
           tab={tab}
           netWorth={netWorth}
-          investmentsTotal={total.value}
+          investmentsTotal={investmentsTotal}
           cashTotal={cashTotal}
           owedTotal={owedTotal}
           hasBankAccounts={bankAccounts.length > 0 || manualLiabilities.length > 0}
