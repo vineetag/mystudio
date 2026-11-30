@@ -7,6 +7,7 @@ import {
   snapTradeErrorMessage,
   withSnapTradeRetry,
 } from "./client"
+import { computeUninvestedCash } from "./cash"
 import { classifyBankType } from "./classify"
 import { getOrRegisterStUser, type StUser } from "./users"
 import type { SyncReport } from "./types"
@@ -327,7 +328,7 @@ export async function syncSnapTradeHoldings(
           continue
         }
 
-        const [positionsResponse, ordersResult] = await Promise.all([
+        const [positionsResponse, ordersResult, balancesResult] = await Promise.all([
           withSnapTradeRetry(() =>
             snaptrade.accountInformation.getUserAccountPositions({
               ...auth,
@@ -349,11 +350,32 @@ export async function syncSnapTradeHoldings(
             )
             return null
           }),
+          // Best-effort too: on failure the last known cash stays in place.
+          withSnapTradeRetry(() =>
+            snaptrade.accountInformation.getUserAccountBalance({
+              ...auth,
+              accountId: stAccount.id,
+            }),
+          ).catch((error: unknown) => {
+            report.skipped.push(
+              `${stAccount.name ?? stAccount.id}: couldn't read cash balance — ${snapTradeErrorMessage(error)}`,
+            )
+            return null
+          }),
         ])
         const positions = mapPositions(positionsResponse.data ?? [], syncedAt)
         const pending = mapOpenBuyOrders(ordersResult?.data ?? [])
         report.skipped.push(...positions.skipped, ...pending.skipped)
         report.pendingBuys += pending.rows.reduce((sum, row) => sum + row.quantity, 0)
+
+        const uninvested = computeUninvestedCash(
+          balancesResult?.data ?? [],
+          positionsResponse.data ?? [],
+          new Set(positions.rows.map((row) => row.symbol)),
+        )
+        report.skipped.push(
+          ...uninvested.skipped.map((reason) => `${stAccount.name ?? stAccount.id}: ${reason}`),
+        )
 
         // Pending buys merge into the same symbol rows as settled positions,
         // so a purchase shows up in the portfolio the moment it's placed.
@@ -364,7 +386,13 @@ export async function syncSnapTradeHoldings(
         // doesn't reliably know 401k vs taxable.
         const { data: accountRow, error: accountError } = await service
           .from("pt_accounts")
-          .upsert(accountFields, { onConflict: "snaptrade_account_id" })
+          .upsert(
+            {
+              ...accountFields,
+              ...(uninvested.cash !== null ? { uninvested_cash: uninvested.cash } : {}),
+            },
+            { onConflict: "snaptrade_account_id" },
+          )
           .select("id")
           .single()
         if (accountError || !accountRow) {

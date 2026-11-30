@@ -24,6 +24,8 @@ export interface AccountSection {
   broker: string
   brokerLogoUrl: string | null
   typeLabel: string
+  /** Cash beyond the holdings; negative = unsettled buys or margin. */
+  uninvestedCash: number
 }
 
 /** Priced value + holding count for one account, from the raw positions. */
@@ -123,7 +125,12 @@ export function DashboardTables({
   // True per-account totals — computed from ALL positions so the numbers don't
   // shift when the search box or account filter narrows the view.
   const accountTotals = useMemo(() => {
-    const totals = new Map<string, AccountTotal>()
+    const totals = new Map<string, AccountTotal>(
+      accounts.map((account) => [
+        account.id,
+        { value: account.uninvestedCash, holdingCount: 0, unpricedCount: 0 },
+      ]),
+    )
     for (const position of positions) {
       const entry = totals.get(position.accountId) ?? {
         value: 0,
@@ -136,7 +143,7 @@ export function DashboardTables({
       totals.set(position.accountId, entry)
     }
     return totals
-  }, [positions])
+  }, [accounts, positions])
 
   // Positions limited to the chosen accounts — the basis for every view below.
   const activePositions = useMemo(
@@ -437,6 +444,18 @@ export function DashboardTables({
                   </button>
                   {isOpen && (
                     <div id={panelId} className="border-t border-rule px-3 pb-3 pt-1 sm:px-4">
+                      {account.uninvestedCash !== 0 && (
+                        <p className="flex min-h-12 items-center justify-between gap-3 text-sm text-ink/70">
+                          <span>
+                            {account.uninvestedCash > 0
+                              ? "Uninvested cash"
+                              : "Unsettled trades or margin"}
+                          </span>
+                          <span className="tabular-nums">
+                            {formatMoney(account.uninvestedCash)}
+                          </span>
+                        </p>
+                      )}
                       {accountPositions.length > 0 ? (
                         <PositionsTable
                           positions={accountPositions}

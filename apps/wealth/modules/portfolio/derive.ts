@@ -10,6 +10,8 @@ import { inferAssetClass, type AssetClass } from "@/modules/holdings"
 export interface DeriveAccountInput {
   id: string
   name: string
+  /** Cash beyond the holdings; null/absent when unknown. */
+  uninvestedCash?: number | null
   holdings: {
     id: string
     symbol: string
@@ -249,4 +251,11 @@ export function portfolioTotal(positions: PositionRow[]): PortfolioTotal {
     }
   }
   return { value, unpricedSymbols: [...unpriced].sort(), projectedAnnualIncome }
+}
+
+/** Cash held across accounts outside their holdings. Can be negative. */
+export function uninvestedCashTotal(
+  accounts: Pick<DeriveAccountInput, "uninvestedCash">[],
+): number {
+  return accounts.reduce((sum, account) => sum + (account.uninvestedCash ?? 0), 0)
 }

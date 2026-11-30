@@ -3,7 +3,7 @@ import "server-only"
 import { createServiceClient } from "@/lib/db"
 import { rowToAccount, rowToHolding } from "@/modules/accounts"
 import { assetClassMapFromAccounts } from "@/modules/holdings"
-import { derivePositions, portfolioTotal } from "@/modules/portfolio"
+import { derivePositions, portfolioTotal, uninvestedCashTotal } from "@/modules/portfolio"
 import { getQuotes } from "@/modules/quotes"
 import type { SnapshotAccountValue } from "./types"
 
@@ -70,6 +70,11 @@ export async function captureSnapshot(
   const positions = derivePositions(accounts, quotes)
   const total = portfolioTotal(positions)
 
+  // Matches the dashboard's investments total. The column rejects negatives.
+  const totalValue = Math.max(0, total.value + uninvestedCashTotal(accounts))
+
+  // Holdings only, on purpose: the performance chart chains per-account
+  // returns, and starting to count cash must not read as a market move.
   const perAccount: SnapshotAccountValue[] = accounts.map((account) => ({
     accountId: account.id,
     name: account.name,
@@ -81,7 +86,7 @@ export async function captureSnapshot(
   const { error: upsertError } = await service.from("pt_snapshots").upsert(
     {
       snapshot_date: todayUtc(),
-      total_value: total.value,
+      total_value: totalValue,
       per_account: perAccount,
       spy_close: quotes.get("SPY")?.price ?? null,
       qqq_close: quotes.get("QQQ")?.price ?? null,
@@ -92,5 +97,5 @@ export async function captureSnapshot(
   if (upsertError) {
     return { ok: false, error: `Snapshot upsert failed: ${upsertError.message}` }
   }
-  return { ok: true, totalValue: total.value }
+  return { ok: true, totalValue }
 }

@@ -17,6 +17,8 @@ export interface Account {
   bankType: BankAccountType | null
   /** SnapTrade-reported total; negative = owed. Null until synced. */
   balance: number | null
+  /** Cash beyond the holdings rows; negative = unsettled buys or margin. */
+  uninvestedCash: number | null
   isDemo: boolean
   /** Hidden accounts stay manageable on /accounts but are excluded from the dashboard and portfolio total. */
   hidden: boolean
