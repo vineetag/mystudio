@@ -15,6 +15,7 @@ import {
   setBankAccountType,
   syncBankAccountsNow,
 } from "@/modules/bank-accounts/actions"
+import { setAccountBankType } from "@/modules/accounts/actions"
 import type {
   BankAccount,
   BankAccountType,
@@ -113,7 +114,10 @@ function TypeBadge({
             setType(next)
             setError(null)
             startTransition(async () => {
-              const result = await setBankAccountType(account.id, next)
+              const result =
+                account.source === "snaptrade"
+                  ? await setAccountBankType(account.id, next)
+                  : await setBankAccountType(account.id, next)
               if (!result.ok) {
                 setType(previous)
                 setError(result.error)

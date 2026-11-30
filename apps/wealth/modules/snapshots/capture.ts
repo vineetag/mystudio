@@ -46,6 +46,8 @@ export async function captureSnapshot(
     .select("*, pt_holdings(*)")
     .eq("is_demo", false)
     .eq("hidden", false)
+    // Deposit and credit accounts are not part of the investments total.
+    .is("bank_type", null)
 
   if (error) return { ok: false, error: `Snapshot account read failed: ${error.message}` }
 

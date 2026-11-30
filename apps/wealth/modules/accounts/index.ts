@@ -6,6 +6,7 @@ export type { Account, AccountType, AccountSource } from "./types"
 export { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPE_OPTIONS } from "./labels"
 export {
   listOwnerAccountsWithHoldings,
+  listSnapTradeBankAccounts,
   listViewerAccountsWithHoldings,
   rowToAccount,
   rowToHolding,

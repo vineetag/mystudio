@@ -150,6 +150,8 @@ export async function importHoldingsCsv(
     .from("pt_accounts")
     .select("id, name")
     .eq("is_demo", false)
+    // Bank accounts are balance-only; imported holdings would never show.
+    .is("bank_type", null)
 
   if (accountsError) {
     return { ok: false, error: `Couldn't load your accounts: ${accountsError.message}` }

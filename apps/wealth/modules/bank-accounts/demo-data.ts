@@ -58,7 +58,7 @@ export function getDemoBankAccounts(): BankAccount[] {
   const now = Date.now()
   return DEMO_BANK_SEEDS.map((seed, index) => ({
     id: `demo-bank-${index}`,
-    simplefinAccountId: `demo/${index}`,
+    source: "simplefin",
     institutionName: seed.institutionName,
     accountName: seed.accountName,
     accountType: seed.accountType,

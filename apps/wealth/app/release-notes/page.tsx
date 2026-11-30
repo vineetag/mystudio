@@ -4,6 +4,24 @@ export default function ReleaseNotesPage() {
       <h1 className="text-3xl font-bold">Release Notes</h1>
       <div className="mt-8 space-y-8">
         <section>
+          <h2 className="text-lg font-semibold">v0.6.0 — November 2026</h2>
+          <p className="mt-2 text-muted-foreground">
+            Bank accounts and cards from brokerages land in the right place.
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+            <li>
+              Checking, savings, and credit card accounts synced via SnapTrade
+              now appear under Cash or Liabilities with their balance, and count
+              toward net worth. Previously they showed as empty investment
+              accounts.
+            </li>
+            <li>
+              If an account is filed wrong, change its type on the dashboard
+              or the Accounts page. Later syncs keep your choice.
+            </li>
+          </ul>
+        </section>
+        <section>
           <h2 className="text-lg font-semibold">v0.5.0 — October 2026</h2>
           <p className="mt-2 text-muted-foreground">
             Manual liabilities: debts no bank connection can see.

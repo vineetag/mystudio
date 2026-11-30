@@ -23,6 +23,8 @@ function account(
     brokerLogoUrl: null,
     accountType: "taxable",
     source: "manual",
+    bankType: null,
+    balance: null,
     isDemo: false,
     hidden: false,
     createdAt: FETCHED_AT,

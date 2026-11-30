@@ -7,6 +7,7 @@ import {
   snapTradeErrorMessage,
   withSnapTradeRetry,
 } from "./client"
+import { classifyBankType } from "./classify"
 import { getOrRegisterStUser, type StUser } from "./users"
 import type { SyncReport } from "./types"
 
@@ -255,7 +256,77 @@ export async function syncSnapTradeHoldings(
         (account) => account.brokerage_authorization === connection.id,
       )
 
+      const { data: storedRows, error: storedError } = await service
+        .from("pt_accounts")
+        .select("snaptrade_account_id, snaptrade_category, bank_type")
+        .in(
+          "snaptrade_account_id",
+          connectionAccounts.map((account) => account.id),
+        )
+      if (storedError) {
+        throw new Error(`Couldn't read existing accounts: ${storedError.message}`)
+      }
+      const storedById = new Map(
+        (storedRows ?? []).map((row) => [row.snaptrade_account_id as string, row]),
+      )
+
       for (const stAccount of connectionAccounts) {
+        const stored = storedById.get(stAccount.id)
+        const amount = stAccount.balance?.total?.amount
+        const balance =
+          typeof amount === "number" && Number.isFinite(amount) ? amount : null
+        const category = stAccount.account_category ?? null
+        const detectedType = classifyBankType(stAccount)
+
+        // Classify once; afterwards the stored type (and any owner correction)
+        // wins. A bank account needs a balance to be shown, so without one it
+        // waits for the next sync.
+        const classifyNow =
+          !stored?.snaptrade_category &&
+          category !== null &&
+          (detectedType === null || balance !== null)
+        const bankType = classifyNow ? detectedType : (stored?.bank_type ?? null)
+        if (balance === null && (detectedType !== null || bankType !== null)) {
+          report.skipped.push(
+            `${stAccount.name ?? stAccount.id}: SnapTrade reported no balance`,
+          )
+        }
+
+        const accountFields = {
+          snaptrade_account_id: stAccount.id,
+          user_id: userId,
+          name: stAccount.name ?? `${broker} ${stAccount.number ?? ""}`.trim(),
+          broker: stAccount.institution_name ?? broker,
+          broker_logo_url: brokerLogoUrl,
+          source: "snaptrade",
+          ...(classifyNow
+            ? { bank_type: bankType, snaptrade_category: category }
+            : {}),
+          ...(balance !== null
+            ? {
+                balance,
+                balance_currency: stAccount.balance?.total?.currency ?? "USD",
+                balance_as_of:
+                  stAccount.sync_status?.holdings?.last_successful_sync ?? null,
+                balance_synced_at: syncedAt,
+              }
+            : {}),
+        }
+
+        // Bank accounts are balance-only: no positions or orders to pull.
+        if (bankType !== null) {
+          const { error: bankError } = await service
+            .from("pt_accounts")
+            .upsert(accountFields, { onConflict: "snaptrade_account_id" })
+          if (bankError) {
+            throw new Error(
+              `Couldn't upsert bank account "${stAccount.name}": ${bankError.message}`,
+            )
+          }
+          report.accounts++
+          continue
+        }
+
         const [positionsResponse, ordersResult] = await Promise.all([
           withSnapTradeRetry(() =>
             snaptrade.accountInformation.getUserAccountPositions({
@@ -293,17 +364,7 @@ export async function syncSnapTradeHoldings(
         // doesn't reliably know 401k vs taxable.
         const { data: accountRow, error: accountError } = await service
           .from("pt_accounts")
-          .upsert(
-            {
-              snaptrade_account_id: stAccount.id,
-              user_id: userId,
-              name: stAccount.name ?? `${broker} ${stAccount.number ?? ""}`.trim(),
-              broker: stAccount.institution_name ?? broker,
-              broker_logo_url: brokerLogoUrl,
-              source: "snaptrade",
-            },
-            { onConflict: "snaptrade_account_id" },
-          )
+          .upsert(accountFields, { onConflict: "snaptrade_account_id" })
           .select("id")
           .single()
         if (accountError || !accountRow) {
