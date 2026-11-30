@@ -296,8 +296,6 @@ export async function syncSnapTradeHoldings(
         const accountFields = {
           snaptrade_account_id: stAccount.id,
           user_id: userId,
-          name: stAccount.name ?? `${broker} ${stAccount.number ?? ""}`.trim(),
-          broker: stAccount.institution_name ?? broker,
           broker_logo_url: brokerLogoUrl,
           source: "snaptrade",
           ...(classifyNow
@@ -314,14 +312,31 @@ export async function syncSnapTradeHoldings(
             : {}),
         }
 
+        // Name and broker are written only on first sync, and account_type never
+        // (SnapTrade doesn't reliably know 401k vs taxable), so owner edits
+        // stick. An upsert can't do this: Postgres checks NOT NULL name/broker
+        // before resolving the conflict, so they couldn't be left out.
+        const saveAccount = (fields: typeof accountFields & { uninvested_cash?: number }) => {
+          const table = service.from("pt_accounts")
+          const write = stored
+            ? table.update(fields).eq("snaptrade_account_id", stAccount.id)
+            : table.upsert(
+                {
+                  ...fields,
+                  name: stAccount.name ?? `${broker} ${stAccount.number ?? ""}`.trim(),
+                  broker: stAccount.institution_name ?? broker,
+                },
+                { onConflict: "snaptrade_account_id" },
+              )
+          return write.select("id").single()
+        }
+
         // Bank accounts are balance-only: no positions or orders to pull.
         if (bankType !== null) {
-          const { error: bankError } = await service
-            .from("pt_accounts")
-            .upsert(accountFields, { onConflict: "snaptrade_account_id" })
+          const { error: bankError } = await saveAccount(accountFields)
           if (bankError) {
             throw new Error(
-              `Couldn't upsert bank account "${stAccount.name}": ${bankError.message}`,
+              `Couldn't save bank account "${stAccount.name}": ${bankError.message}`,
             )
           }
           report.accounts++
@@ -381,23 +396,13 @@ export async function syncSnapTradeHoldings(
         // so a purchase shows up in the portfolio the moment it's placed.
         const rows = mergeRows([...positions.rows, ...pending.rows])
 
-        // Upsert the account by its stable SnapTrade id. account_type stays
-        // whatever the owner set (default taxable on first sync) — SnapTrade
-        // doesn't reliably know 401k vs taxable.
-        const { data: accountRow, error: accountError } = await service
-          .from("pt_accounts")
-          .upsert(
-            {
-              ...accountFields,
-              ...(uninvested.cash !== null ? { uninvested_cash: uninvested.cash } : {}),
-            },
-            { onConflict: "snaptrade_account_id" },
-          )
-          .select("id")
-          .single()
+        const { data: accountRow, error: accountError } = await saveAccount({
+          ...accountFields,
+          ...(uninvested.cash !== null ? { uninvested_cash: uninvested.cash } : {}),
+        })
         if (accountError || !accountRow) {
           throw new Error(
-            `Couldn't upsert account "${stAccount.name}": ${accountError?.message ?? "no row"}`,
+            `Couldn't save account "${stAccount.name}": ${accountError?.message ?? "no row"}`,
           )
         }
         report.accounts++
