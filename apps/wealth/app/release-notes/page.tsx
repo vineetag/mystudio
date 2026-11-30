@@ -4,6 +4,19 @@ export default function ReleaseNotesPage() {
       <h1 className="text-3xl font-bold">Release Notes</h1>
       <div className="mt-8 space-y-8">
         <section>
+          <h2 className="text-lg font-semibold">v0.6.3 — November 2026</h2>
+          <p className="mt-2 text-muted-foreground">
+            Manual syncs run in the background.
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+            <li>
+              You can move between pages while a brokerage or bank sync is
+              running. Data refreshes when it finishes, and the result is shown
+              next to the sync button.
+            </li>
+          </ul>
+        </section>
+        <section>
           <h2 className="text-lg font-semibold">v0.6.2 — November 2026</h2>
           <p className="mt-2 text-muted-foreground">
             Account name and broker edits now stick.

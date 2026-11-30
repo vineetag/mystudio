@@ -11,17 +11,16 @@ import {
 } from "lucide-react"
 // Server actions and leaf types only — server-only query/sync code stays
 // behind the module index (same convention as modules/accounts).
-import {
-  setBankAccountType,
-  syncBankAccountsNow,
-} from "@/modules/bank-accounts/actions"
+import { setBankAccountType } from "@/modules/bank-accounts/actions"
 import { setAccountBankType } from "@/modules/accounts/actions"
 import type {
   BankAccount,
   BankAccountType,
   BankSyncHealth,
+  BankSyncReport,
 } from "@/modules/bank-accounts/types"
 import { describeBalanceAge, formatMoney, formatSyncedAt } from "@/lib/format"
+import { useBankSync } from "@/components/background-sync"
 import { BrokerLogo } from "@/components/broker-logo"
 
 const TYPE_LABELS: Record<BankAccountType, string> = {
@@ -145,95 +144,89 @@ function TypeBadge({
   )
 }
 
+function bankSyncSummary({
+  inserted,
+  updated,
+  relinked,
+  merged,
+  disconnected,
+  simplefinErrors,
+}: BankSyncReport): { message: string; isWarning: boolean } {
+  // Name every outcome the sync can have — a reconnected bank being
+  // matched back to its existing card, or an account dropping off,
+  // is exactly the kind of change that looks like a bug unsaid.
+  const parts = [
+    `Balances refreshed (${updated + relinked} account${
+      updated + relinked === 1 ? "" : "s"
+    }).`,
+  ]
+  if (inserted > 0) {
+    parts.push(`Added ${inserted} new account${inserted === 1 ? "" : "s"}.`)
+  }
+  if (relinked + merged > 0) {
+    const reconnected = relinked + merged
+    parts.push(
+      `Matched ${reconnected} reconnected account${
+        reconnected === 1 ? "" : "s"
+      } to its existing card.`,
+    )
+  }
+  if (disconnected > 0) {
+    parts.push(
+      `${disconnected} account${
+        disconnected === 1 ? " is" : "s are"
+      } no longer in your connection — reload for details.`,
+    )
+  }
+  const summary = parts.join(" ")
+  // A sync can succeed while SimpleFIN still warns that a
+  // connection is stale — say so instead of a bare success.
+  if (simplefinErrors.length > 0) {
+    return {
+      isWarning: true,
+      message: `${summary} ${simplefinErrors.length} connection${
+        simplefinErrors.length === 1 ? "" : "s"
+      } need attention — reload to see details.`,
+    }
+  }
+  return { isWarning: false, message: summary }
+}
+
 /**
  * Owner-only escape hatch from the 6-hour background-sync TTL — newly linked
- * SimpleFIN connections show up on click instead of hours later. The server
- * action enforces a cooldown; its refusal message surfaces here verbatim.
+ * SimpleFIN connections show up on click instead of hours later. The sync
+ * route enforces a cooldown; its refusal message surfaces here verbatim.
  */
 export function SyncNowButton() {
-  const [status, setStatus] = useState<
-    | { kind: "idle" }
-    | { kind: "done"; message: string }
-    | { kind: "warning"; message: string }
-    | { kind: "error"; message: string }
-  >({ kind: "idle" })
-  const [isPending, startTransition] = useTransition()
+  const { isSyncing, result, startSync } = useBankSync()
+  const summary = result?.ok ? bankSyncSummary(result.data) : null
 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <button
         type="button"
-        disabled={isPending}
+        disabled={isSyncing}
         className="inline-flex min-h-12 cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-white/70 px-4 text-xs font-medium text-ink/70 transition-opacity hover:text-ink disabled:cursor-default disabled:opacity-50"
-        onClick={() => {
-          setStatus({ kind: "idle" })
-          startTransition(async () => {
-            const result = await syncBankAccountsNow()
-            if (!result.ok) {
-              setStatus({ kind: "error", message: result.error })
-              return
-            }
-            const { inserted, updated, relinked, merged, disconnected, simplefinErrors } =
-              result.data
-            // Name every outcome the sync can have — a reconnected bank being
-            // matched back to its existing card, or an account dropping off,
-            // is exactly the kind of change that looks like a bug unsaid.
-            const parts = [
-              `Balances refreshed (${updated + relinked} account${
-                updated + relinked === 1 ? "" : "s"
-              }).`,
-            ]
-            if (inserted > 0) {
-              parts.push(`Added ${inserted} new account${inserted === 1 ? "" : "s"}.`)
-            }
-            if (relinked + merged > 0) {
-              const reconnected = relinked + merged
-              parts.push(
-                `Matched ${reconnected} reconnected account${
-                  reconnected === 1 ? "" : "s"
-                } to its existing card.`,
-              )
-            }
-            if (disconnected > 0) {
-              parts.push(
-                `${disconnected} account${
-                  disconnected === 1 ? " is" : "s are"
-                } no longer in your connection — reload for details.`,
-              )
-            }
-            const summary = parts.join(" ")
-            // A sync can succeed while SimpleFIN still warns that a
-            // connection is stale — say so instead of a bare success.
-            if (simplefinErrors.length > 0) {
-              setStatus({
-                kind: "warning",
-                message: `${summary} ${simplefinErrors.length} connection${
-                  simplefinErrors.length === 1 ? "" : "s"
-                } need attention — reload to see details.`,
-              })
-              return
-            }
-            setStatus({ kind: "done", message: summary })
-          })
-        }}
+        onClick={() => void startSync()}
       >
         <svg
           aria-hidden
           viewBox="0 0 16 16"
-          className={`size-3.5 fill-none stroke-current stroke-[1.5] ${isPending ? "animate-spin" : ""}`}
+          className={`size-3.5 fill-none stroke-current stroke-[1.5] ${isSyncing ? "animate-spin" : ""}`}
         >
           <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v2.6h-2.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {isPending ? "Syncing…" : "Sync now"}
+        {isSyncing ? "Syncing…" : "Sync now"}
       </button>
-      {status.kind === "done" && (
-        <span className="text-xs text-emerald-700">{status.message}</span>
+      {summary && (
+        <span
+          className={`text-xs ${summary.isWarning ? "text-amber-700" : "text-emerald-700"}`}
+        >
+          {summary.message}
+        </span>
       )}
-      {status.kind === "warning" && (
-        <span className="text-xs text-amber-700">{status.message}</span>
-      )}
-      {status.kind === "error" && (
-        <span className="text-xs text-red-700">{status.message}</span>
+      {result && !result.ok && (
+        <span className="text-xs text-red-700">{result.error}</span>
       )}
     </span>
   )

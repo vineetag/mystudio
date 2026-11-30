@@ -3,7 +3,7 @@
 // index pulls in server-only client/sync code. Same convention as
 // modules/accounts.)
 
-export { isSnapTradeConfigured } from "./client"
+export { isSnapTradeConfigured, snapTradeErrorMessage } from "./client"
 export { listConnections } from "./queries"
 export { syncSnapTradeHoldings, syncAllSnapTradeUsers } from "./sync"
 export { getOrRegisterStUser } from "./users"

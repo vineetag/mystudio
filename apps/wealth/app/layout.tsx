@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { IBM_Plex_Sans, Newsreader } from "next/font/google"
+import { BackgroundSyncProvider } from "@/components/background-sync"
 import { ModeBanner } from "@/components/mode-banner"
 import { SiteHeader } from "@/components/site-header"
 import "./globals.css"
@@ -43,7 +44,9 @@ export default function RootLayout({
       >
         <ModeBanner />
         <SiteHeader />
-        <div className="flex-1">{children}</div>
+        <div className="flex-1">
+          <BackgroundSyncProvider>{children}</BackgroundSyncProvider>
+        </div>
         <footer className="border-t border-rule">
           <nav className="mx-auto flex w-full max-w-5xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm text-ink/60">
             <Link href="/privacy" className="hover:text-ink">Privacy</Link>
