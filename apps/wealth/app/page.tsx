@@ -13,6 +13,10 @@ import {
   isSimpleFinConfigured,
   syncBankAccounts,
 } from "@/modules/bank-accounts"
+import {
+  getDemoManualLiabilities,
+  listManualLiabilities,
+} from "@/modules/manual-liabilities"
 import { getQuotes, INDEX_SYMBOLS } from "@/modules/quotes"
 import { getSymbols } from "@/modules/symbols"
 import { captureSnapshot, listSnapshots } from "@/modules/snapshots"
@@ -25,17 +29,26 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ account?: string; tab?: string }>
 }) {
-  const [viewer, allAccounts, allBankAccounts, bankSyncHealth, params] =
-    await Promise.all([
-      getViewer(),
-      listViewerAccountsWithHoldings(),
-      // RLS only exposes pt_bank_accounts to the authenticated owner — demo
-      // viewers get [] and never see a cash section.
-      getBankAccounts(),
-      // Same RLS story; null for demo viewers, so the banner stays owner-only.
-      getBankSyncHealth(),
-      searchParams,
-    ])
+  const [
+    viewer,
+    allAccounts,
+    allBankAccounts,
+    ownManualLiabilities,
+    bankSyncHealth,
+    params,
+  ] = await Promise.all([
+    getViewer(),
+    listViewerAccountsWithHoldings(),
+    // RLS only exposes pt_bank_accounts to the authenticated owner — demo
+    // viewers get [] and never see a cash section.
+    getBankAccounts(),
+    // Same RLS story: pt_manual_liabilities is household-scoped, so demo
+    // viewers get [] and fall through to the fixture below.
+    listManualLiabilities(),
+    // Same RLS story; null for demo viewers, so the banner stays owner-only.
+    getBankSyncHealth(),
+    searchParams,
+  ])
 
   // Hidden accounts never reach the dashboard: they're out of the total,
   // the tables, and the quote poll. Manage/unhide them on /accounts.
@@ -47,6 +60,10 @@ export default async function DashboardPage({
     viewer.mode === "demo"
       ? getDemoBankAccounts()
       : allBankAccounts.filter((account) => !account.isHidden)
+  // Manual liabilities get the same demo treatment — the fixture is a 50/50
+  // partnership, which is the case the feature was built for.
+  const manualLiabilities =
+    viewer.mode === "demo" ? getDemoManualLiabilities() : ownManualLiabilities
 
   const holdingSymbols = accounts.flatMap((account) =>
     account.holdings.map((holding) => holding.symbol),
@@ -108,6 +125,7 @@ export default async function DashboardPage({
     <LiveDashboard
       accounts={accounts}
       bankAccounts={bankAccounts}
+      manualLiabilities={manualLiabilities}
       initialQuotes={Object.fromEntries(quotes)}
       symbols={Object.fromEntries(symbols)}
       isOwner={isLive}

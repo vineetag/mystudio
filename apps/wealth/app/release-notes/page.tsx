@@ -4,6 +4,31 @@ export default function ReleaseNotesPage() {
       <h1 className="text-3xl font-bold">Release Notes</h1>
       <div className="mt-8 space-y-8">
         <section>
+          <h2 className="text-lg font-semibold">v0.5.0 — October 2026</h2>
+          <p className="mt-2 text-muted-foreground">
+            Manual liabilities: debts no bank connection can see.
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+            <li>
+              Enter a liability by hand as its own line item — a mortgage held by
+              a partnership, a private loan, anything your linked banks
+              don&rsquo;t report. It lands on the Liabilities tab beside the
+              synced accounts and subtracts from net worth the same way.
+            </li>
+            <li>
+              Partial ownership is first-class: record the full balance the
+              lender states plus your share of it. A 50% partner in an LLC
+              mortgage sees &ldquo;50% of $418,500&rdquo; on the card and only
+              half counted against net worth — so the figure stays checkable
+              against the statement it came from.
+            </li>
+            <li>
+              The Liabilities stat row now spans both sources, and its credit-card
+              and mortgage totals add up to the total owed.
+            </li>
+          </ul>
+        </section>
+        <section>
           <h2 className="text-lg font-semibold">v0.4.0 — July 2026</h2>
           <p className="mt-2 text-muted-foreground">
             A visual analyzer: four charts over the holdings you already track.
