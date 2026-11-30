@@ -1,4 +1,4 @@
-import type { BankAccountType } from "@/modules/bank-accounts/types"
+import type { BankAccountType } from "@/modules/bank-accounts"
 
 export type AccountType = "taxable" | "401k" | "roth_ira" | "brokerage_link"
 

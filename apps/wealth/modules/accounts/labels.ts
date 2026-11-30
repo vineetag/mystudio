@@ -1,4 +1,4 @@
-import type { BankAccountType } from "@/modules/bank-accounts/types"
+import type { BankAccountType } from "@/modules/bank-accounts"
 import type { AccountType } from "./types"
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {

@@ -1,6 +1,6 @@
 // Pure mapping from SnapTrade's account metadata to our bank types. No I/O.
 
-import type { BankAccountType } from "@/modules/bank-accounts/types"
+import type { BankAccountType } from "@/modules/bank-accounts"
 
 export interface ClassifiableAccount {
   account_category?: string | null

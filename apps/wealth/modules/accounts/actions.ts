@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/db"
 import type { ActionResult } from "@/lib/action-result"
 import { requireOwner } from "@/modules/auth"
-import type { BankAccountType } from "@/modules/bank-accounts/types"
+import type { BankAccountType } from "@/modules/bank-accounts"
 import { BANK_TYPE_OPTIONS } from "./labels"
 import type { AccountType } from "./types"
 
