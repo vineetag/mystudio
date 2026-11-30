@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react"
 import { createAccount, updateAccount, type AccountInput } from "@/modules/accounts/actions"
 import type { Account, AccountType } from "@/modules/accounts/types"
-import { ACCOUNT_TYPE_OPTIONS } from "@/modules/accounts/labels"
+import type { BankAccountType } from "@/modules/bank-accounts/types"
+import { ACCOUNT_TYPE_OPTIONS, BANK_TYPE_OPTIONS } from "@/modules/accounts/labels"
 
 /** Create form when `account` is absent, edit form when present. */
 export function AccountForm({
@@ -18,13 +19,23 @@ export function AccountForm({
   const [accountType, setAccountType] = useState<AccountType>(
     account?.accountType ?? "taxable",
   )
+  const [bankType, setBankType] = useState<BankAccountType | null>(
+    account?.bankType ?? null,
+  )
+  // Bank types need a synced balance, which only SnapTrade accounts have.
+  const canBeBank = account?.source === "snaptrade"
   const [error, setError] = useState("")
   const [isPending, startTransition] = useTransition()
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError("")
-    const input: AccountInput = { name, broker, accountType }
+    const input: AccountInput = {
+      name,
+      broker,
+      accountType,
+      ...(canBeBank ? { bankType } : {}),
+    }
     startTransition(async () => {
       const result = account
         ? await updateAccount(account.id, input)
@@ -71,8 +82,13 @@ export function AccountForm({
         <label className="flex flex-col gap-1 text-sm font-medium text-ink/80">
           Type
           <select
-            value={accountType}
-            onChange={(event) => setAccountType(event.target.value as AccountType)}
+            value={bankType ?? accountType}
+            onChange={(event) => {
+              const value = event.target.value
+              const bank = BANK_TYPE_OPTIONS.find(([type]) => type === value)
+              setBankType(bank ? bank[0] : null)
+              if (!bank) setAccountType(value as AccountType)
+            }}
             className={inputClass}
           >
             {ACCOUNT_TYPE_OPTIONS.map(([value, label]) => (
@@ -80,6 +96,15 @@ export function AccountForm({
                 {label}
               </option>
             ))}
+            {canBeBank && (
+              <optgroup label="Cash & liabilities">
+                {BANK_TYPE_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
       </div>

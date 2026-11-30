@@ -1,6 +1,7 @@
 import { after } from "next/server"
 import {
   ACCOUNT_TYPE_LABELS,
+  listSnapTradeBankAccounts,
   listViewerAccountsWithHoldings,
 } from "@/modules/accounts"
 import { assetClassMapFromAccounts } from "@/modules/holdings"
@@ -33,6 +34,7 @@ export default async function DashboardPage({
     viewer,
     allAccounts,
     allBankAccounts,
+    snapTradeBankAccounts,
     ownManualLiabilities,
     bankSyncHealth,
     params,
@@ -42,6 +44,8 @@ export default async function DashboardPage({
     // RLS only exposes pt_bank_accounts to the authenticated owner — demo
     // viewers get [] and never see a cash section.
     getBankAccounts(),
+    // Kept apart from the SimpleFIN rows, whose timestamps gate their own sync.
+    listSnapTradeBankAccounts(),
     // Same RLS story: pt_manual_liabilities is household-scoped, so demo
     // viewers get [] and fall through to the fixture below.
     listManualLiabilities(),
@@ -59,7 +63,10 @@ export default async function DashboardPage({
   const bankAccounts =
     viewer.mode === "demo"
       ? getDemoBankAccounts()
-      : allBankAccounts.filter((account) => !account.isHidden)
+      : [
+          ...allBankAccounts.filter((account) => !account.isHidden),
+          ...snapTradeBankAccounts,
+        ]
   // Manual liabilities get the same demo treatment — the fixture is a 50/50
   // partnership, which is the case the feature was built for.
   const manualLiabilities =

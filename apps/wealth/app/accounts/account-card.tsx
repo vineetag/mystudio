@@ -5,6 +5,7 @@ import { useState, useTransition } from "react"
 import { ArrowUpRight, Eye, EyeOff } from "lucide-react"
 import { deleteAccount, setAccountHidden } from "@/modules/accounts/actions"
 import type { AccountWithHoldings } from "@/modules/accounts"
+import { isLiabilityType } from "@/modules/bank-accounts/types"
 import { AccountForm } from "./account-form"
 import { AccountHeader, type AccountTotal } from "./account-header"
 
@@ -79,10 +80,16 @@ export function AccountCard({
                 </p>
               ) : (
                 <Link
-                  href={`/?account=${account.id}`}
+                  href={
+                    account.bankType
+                      ? `/?tab=${isLiabilityType(account.bankType) ? "liabilities" : "cash"}`
+                      : `/?account=${account.id}`
+                  }
                   className="flex min-h-12 items-center gap-1 text-sm font-medium text-moss underline-offset-2 hover:underline"
                 >
-                  View &amp; manage holdings on the dashboard
+                  {account.bankType
+                    ? "View on the dashboard"
+                    : "View & manage holdings on the dashboard"}
                   <ArrowUpRight className="h-4 w-4" aria-hidden />
                 </Link>
               )}

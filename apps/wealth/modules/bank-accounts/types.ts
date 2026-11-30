@@ -16,7 +16,8 @@ export function isLiabilityType(type: BankAccountType): boolean {
 
 export interface BankAccount {
   id: string
-  simplefinAccountId: string
+  /** Which sync owns the row; decides where a type correction is written. */
+  source: "simplefin" | "snaptrade"
   institutionName: string
   accountName: string
   /** Best-effort guess at first sync; owner-correctable, display-only. */

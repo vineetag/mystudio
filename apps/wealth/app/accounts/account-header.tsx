@@ -2,7 +2,8 @@
 
 import { ChevronDown, ChevronRight } from "lucide-react"
 import type { Account } from "@/modules/accounts"
-import { ACCOUNT_TYPE_LABELS } from "@/modules/accounts/labels"
+import { ACCOUNT_TYPE_LABELS, BANK_TYPE_LABELS } from "@/modules/accounts/labels"
+import { isLiabilityType } from "@/modules/bank-accounts/types"
 import { BrokerLogo } from "@/components/broker-logo"
 import { formatMoney } from "@/lib/format"
 
@@ -56,16 +57,25 @@ export function AccountHeader({
           )}
         </h2>
         <p className="truncate text-sm text-ink/60">
-          {account.broker} · {ACCOUNT_TYPE_LABELS[account.accountType]}
+          {account.broker} ·{" "}
+          {account.bankType
+            ? BANK_TYPE_LABELS[account.bankType]
+            : ACCOUNT_TYPE_LABELS[account.accountType]}
         </p>
       </div>
       <div className={`shrink-0 text-right ${account.hidden ? "opacity-60" : ""}`}>
         <p className="font-medium tabular-nums text-ink">
-          {formatMoney(total.value)}
+          {formatMoney(
+            account.bankType ? Math.abs(account.balance ?? 0) : total.value,
+          )}
         </p>
         <p className="text-xs text-ink/50">
-          {total.holdingCount} {total.holdingCount === 1 ? "holding" : "holdings"}
-          {total.unpricedCount > 0 && (
+          {account.bankType
+            ? isLiabilityType(account.bankType)
+              ? "owed"
+              : "balance"
+            : `${total.holdingCount} ${total.holdingCount === 1 ? "holding" : "holdings"}`}
+          {!account.bankType && total.unpricedCount > 0 && (
             <span className="text-amber-700"> · {total.unpricedCount} unpriced</span>
           )}
         </p>

@@ -7,7 +7,7 @@ import type { BankAccount, BankAccountType, BankSyncHealth } from "./types"
 function rowToBankAccount(row: any): BankAccount {
   return {
     id: row.id,
-    simplefinAccountId: row.simplefin_account_id,
+    source: "simplefin",
     institutionName: row.institution_name,
     accountName: row.account_name,
     accountType: row.account_type as BankAccountType,
